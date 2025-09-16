@@ -32,7 +32,7 @@
 
 </script>
 
-<main class="flex flex-col">
+<main class="flex flex-col text-sm">
 	<div class="flex gap-4 p-2 bg-neutral-700 justify-between items-center">
 		<div class="flex gap-2">
 			<Button onclick={() => manager.askLoad()}>Load &uparrow;</Button>

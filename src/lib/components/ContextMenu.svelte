@@ -37,7 +37,7 @@
 	class="flex flex-col bg-neutral-800 border border-neutral-500 text-neutral-400 text-xs"
 	onmousedown={menuClick}>
 	<div id="context-menu-header" class="flex justify-between gap-2 bg-neutral-900">
-		<button class="hover:text-neutral-50 font-bold pe-2" onclick={hideMenu}>X</button>
+		<button class="hover:text-neutral-50 font-bold pe-2" onclick={hideMenu}>&cross;</button>
 		<span>{menu.name}</span>
 	</div>
 {#each Object.entries(menu.fields) as [key, value], idx}

@@ -4,7 +4,7 @@ import { manager } from './index.svelte.js';
 import { type ContextMenu, bitsMaxValue, clamp } from './common.js';
 import { AudioManager } from './audio.js';
 
-import { ChunkTagsBE, CueChunk, DataChunk, FormatChunk, ListChunk, ListChunk_ADTL, ListChunk_ADTL_LABL, type Wave } from 'wave-js';
+import { ChunkTagsBE, Cue, CueChunk, DataChunk, FormatChunk, ListChunk, ListChunk_ADTL, ListChunk_ADTL_LABL, SampleChunk, SampleLoop, SampleLoopType, type Wave } from 'wave-js';
 import waveVertShader from '$lib/shaders/wave.vert?raw';
 import waveFragShader from '$lib/shaders/wave.frag?raw';
 
@@ -257,7 +257,7 @@ class WaveMarker extends Container {
 		}
 
 		return {
-			name: this.label,
+			name: 'Marker',
 			x: this.viewport.toScreenX(this.x),
 			y: this.viewport.toScreenY(this.y + CLIP_HEIGHT + TOP_BAR_HEIGHT * 2 + 40),
 			fields,
@@ -291,6 +291,9 @@ export class Viewport {
 
 	audio: AudioManager;
 
+	mouse_held_position = new Point(-100, -100);
+	mouse_held_start = 0;
+
 	constructor(
 		public element: HTMLDivElement,
 	) {
@@ -302,10 +305,10 @@ export class Viewport {
 			this.setTempo(tempo);
 		});
 
-		manager.wave.subscribe(wave => {
-			if (!wave) return;
-			this.updateFile(wave);
-		});
+		// manager.wave.subscribe(wave => {
+		// 	if (!wave) return;
+		// 	this.updateFile(wave);
+		// });
 	}
 
 	async init() {
@@ -435,7 +438,6 @@ export class Viewport {
 		if (!cueChunk) return;
 		
 		const cueNames: Record<number, string> = {};
-		
 		const listChunk = file.getChunk<ListChunk>(ChunkTagsBE.LIST);
 		if (listChunk && listChunk.body.tag === ChunkTagsBE.adtl) {
 			const adtlChunk = listChunk.body as ListChunk_ADTL;
@@ -463,17 +465,111 @@ export class Viewport {
 			console.log('Using tempo', tempo, 'from file!');
 		}
 
+		// Pick up on loops
+		const smplChunk = file.getChunk<SampleChunk>(ChunkTagsBE.SMPL);
+		const loop: SampleLoop | undefined = smplChunk?.sampleLoops[0];
+
 		for (const cue of cueChunk.cues) {
 			if (cue.id === tempoCueId) continue;
 			const name = cueNames[cue.id] ?? 'U' + cue.id;
 			const time = cue.position / fmtChunk.sampleRate;
-			const marker = new WaveMarker(time, name, this);
-			this.app.stage.addChild(marker);
-			this.markers.push(marker);
+			const marker = this.createMarker(time, name);
+
+			if (loop) {
+				if (!this.start_marker && cue.position === loop.start)
+					this.setLoopMarker(marker, 0);
+				else if (!this.end_marker && cue.position === loop.end)
+					this.setLoopMarker(marker, 1);
+			}
+		}
+
+		if (loop) {
+			if (!this.start_marker) {
+				console.log('No cues matched loop start! Creating fallback...')
+				const time = loop.start / fmtChunk.sampleRate;
+				this.setLoopMarker(this.createMarker(time, 'Loop Start'), 0);
+			}
+			if (!this.end_marker) {
+				console.log('No cues matched loop end! Creating fallback...')
+				const time = loop.end / fmtChunk.sampleRate;
+				this.setLoopMarker(this.createMarker(time, 'Loop End'), 1);
+			}
 		}
 	}
 
-	createNewMarker(time: number, label: string) {
+	writeMarkersToFile(): boolean {
+		const file = this.file!;
+
+		const fmtChunk = file.cached_fmt!;
+		const sampleRate = fmtChunk.sampleRate;
+		
+		let cueChunk = file.getChunk<CueChunk>(ChunkTagsBE.CUE);
+		if (!cueChunk) file.addChunk(cueChunk = new CueChunk([]));
+		else cueChunk.cues.length = 0;
+
+		const markers = this.markers.toSorted((a, b) => a.time - b.time);
+		
+		// If true, cues should be bumped up by 1 to
+		// make room for the tempo cue
+		const hasTempoCue = this.tempo_enable;
+		const cue0 = 1 + +hasTempoCue;
+		let loopStartId = -1;
+
+		// Cues
+
+		if (hasTempoCue) {
+			cueChunk.cues.push(new Cue(1, 0, ChunkTagsBE.DATA, 0, 0, 0));
+		}
+		
+		for (let i=0; i<markers.length; i++) {
+			const byteOffset = Math.floor(markers[i].time * sampleRate);
+			if (loopStartId === -1 && markers[i] === this.start_marker) loopStartId = i+cue0;
+			cueChunk.cues.push(new Cue(i+cue0, byteOffset, ChunkTagsBE.DATA, 0, 0, byteOffset));
+		}
+
+		// Labels
+
+		let listChunk = file.getChunk<ListChunk>(ChunkTagsBE.LIST);
+		if (!listChunk) file.addChunk(listChunk = new ListChunk(new ListChunk_ADTL([])));
+		let adtlChunk = listChunk.body as ListChunk_ADTL;
+		if (listChunk.body.tag != ChunkTagsBE.adtl) listChunk.body = new ListChunk_ADTL([]);
+
+		adtlChunk.chunks.length = 0;
+
+		if (hasTempoCue) {
+			adtlChunk.chunks.push(new ListChunk_ADTL_LABL(1, 'Tempo: '+this.tempo_bpm.toFixed(2)));
+		}
+
+		for (let i=0; i<markers.length; i++) {
+			adtlChunk.chunks.push(new ListChunk_ADTL_LABL(i+cue0, markers[i].label));
+		}
+
+		// Loop region
+
+		if (this.start_marker && this.end_marker) {
+			if (this.start_marker.time >= this.end_marker.time) {
+				alert('Loop start/end points cannot overlap!');
+				return false;
+			}
+
+			let smplChunk = file.getChunk<SampleChunk>(ChunkTagsBE.SMPL);
+			if (!smplChunk) {
+				const samplePeriod = Math.round(1_000_000_000 / fmtChunk.sampleRate);
+				file.addChunk(smplChunk = new SampleChunk(samplePeriod, [], undefined))
+			}
+
+			const startOffset = Math.round(this.start_marker.time * sampleRate);
+			const endOffset = Math.round(this.end_marker.time * sampleRate);
+
+			smplChunk.sampleLoops = [
+				new SampleLoop(loopStartId, SampleLoopType.Forward, startOffset, endOffset, 0, 0),
+			];
+		}
+
+		return true;
+	}
+
+	createMarker(time: number, label: string) {
 		const marker = new WaveMarker(time, label, this);
 		this.app.stage.addChild(marker);
 		this.markers.push(marker);
@@ -536,8 +632,8 @@ export class Viewport {
 			this.loopRegion.y = TOP_BAR_HEIGHT * 2 + CLIP_HEIGHT;
 			this.loopRegion.height = TOP_BAR_HEIGHT;
 			this.loopRegion.visible = true;
-			this.audio.setLoopEnabled(true);
 			this.audio.setLoopRegion(this.start_marker.time, this.end_marker.time);
+			this.audio.setLoopEnabled(true);
 		}
 		else {
 			this.loopRegion.visible = false;
@@ -618,7 +714,7 @@ export class Viewport {
 			fields: {
 				'New Marker': { action: () => {
 					console.log('Making new marker...', x, this.toTimelineX(x));
-					this.createNewMarker(this.toTimelineX(x) / PX_PER_SEC_1X, 'Untitled');
+					this.createMarker(this.toTimelineX(x) / PX_PER_SEC_1X, 'Untitled');
 				} }
 			}
 		}
@@ -630,6 +726,9 @@ export class Viewport {
 
 		const posX = this.toWorldX(event.clientX);
 		const posY = this.toWorldY(event.clientY);
+
+		this.mouse_held_position.set(posX, posY);
+		this.mouse_held_start = Date.now();
 
 		const bounds = new Bounds();
 		let selected: WaveMarker | undefined;
@@ -653,6 +752,21 @@ export class Viewport {
 	}
 
 	onMouseUp(event: MouseEvent) {
+
+		// Timeout click after being held for 10 seconds
+		if (Date.now() - this.mouse_held_start < 5_000) {
+			const posX = this.toWorldX(event.clientX);
+			const posY = this.toWorldY(event.clientY);
+	
+			this.mouse_held_position.x -= posX;
+			this.mouse_held_position.y -= posY;
+			const d = this.mouse_held_position.magnitudeSquared();
+			if (d < 5) {
+				this.onMouseClick(event);
+				return;
+			}
+		}
+
 		this.drag_mode = DragMode.None;
 		if (this.selected_marker) {
 			this.selected_marker.setSelected(false);
@@ -669,6 +783,13 @@ export class Viewport {
 
 			this.updateLoopRegion();
 		}
+	}
+
+	onMouseClick(event: MouseEvent) {
+		if (event.button === 2) return;
+		const x = this.toTimelineX(event.clientX) / PX_PER_SEC_1X;
+		this.audio.seek(x);
+		event.preventDefault();
 	}
 
 	onMouseWheel(event: WheelEvent) {

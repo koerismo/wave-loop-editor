@@ -4,7 +4,7 @@ import { bitsMaxValue } from './common';
 export class AudioManager {
 	protected ctx: AudioContext;
 	protected buffer?: AudioBuffer;
-	protected node: AudioBufferSourceNode;
+	protected node?: AudioBufferSourceNode;
 	protected startTime = 0;
 	protected pauseTime = 0;
 	playing = false;
@@ -15,8 +15,6 @@ export class AudioManager {
 
 	constructor() {
 		this.ctx = new AudioContext({ sampleRate: 44100 });
-		this.node = this.ctx.createBufferSource();
-		this.node.connect(this.ctx.destination);
 	}
 
 	loadWave(wave: Wave) {
@@ -43,63 +41,79 @@ export class AudioManager {
 			}
 		}
 
-		this.node.buffer = this.buffer;
-		this.node.loop = this.loop;
-		this.node.loopStart = this.loopStart;
-		this.node.loopEnd = this.loopEnd;
+		this.refreshNode();
 	}
 
 	setLoopEnabled(enable: boolean) {
 		this.loop = enable;
-		this.node.loop = enable;
+		if (this.node)
+			this.node.loop = enable;
 	}
 
 	setLoopRegion(startS: number, endS: number) {
 		this.loopStart = startS;
 		this.loopEnd = endS;
-		this.node.loopStart = startS;
-		this.node.loopEnd = endS;
+		if (this.node) {
+			this.node.loopStart = startS;
+			this.node.loopEnd = endS;
+		}
 	}
 	
 	toggle() {
-		console.log('Playing...', !this.playing, this.pauseTime);
 		if (this.playing) this.pause();
 		else this.play();
+	}
+
+	refreshNode() {
+		if (this.node) {
+			this.node.disconnect();
+		}
+
+		this.node = this.ctx.createBufferSource();
+		this.node.buffer = this.buffer!;
+		this.node.connect(this.ctx.destination);
+		this.node.loop = this.loop;
+		this.node.loopStart = this.loopStart;
+		this.node.loopEnd = this.loopEnd;
 	}
 
 	play(offset: number=this.pauseTime) {
 		if (!this.buffer)
 			throw 'Attempted to start audio without a loaded file!';
 
-		if (this.node) {
-			this.node.disconnect();
-			this.node = this.ctx.createBufferSource();
-			this.node.buffer = this.buffer;
-			this.node.connect(this.ctx.destination);
-			this.node.loop = this.loop;
-			this.node.loopStart = this.loopStart;
-			this.node.loopEnd = this.loopEnd;
-		}
-
-		this.node.start(0, offset);
+		this.refreshNode();
+		this.node!.start(0, offset);
 		this.startTime = this.ctx.currentTime - offset;
 		this.playing = true;
 	}
 
 	pause() {
 		if (!this.playing) return;
-		this.node.stop();
+		this.node!.stop();
 		this.pauseTime = this.ctx.currentTime - this.startTime;
 		this.playing = false;
 
+		// TODO: Cursor desyncs sometimes!
 		if (this.loop && this.pauseTime >= this.loopEnd && this.loopEnd > this.loopStart) {
 			this.pauseTime = (this.pauseTime - this.loopStart) % (this.loopEnd - this.loopStart) + this.loopStart;
+		}
+	}
+
+	seek(seconds: number) {
+		if (seconds < 0) seconds = 0;
+		if (this.playing) {
+			this.node!.stop();
+			this.playing = false;
+			this.play(seconds);
+		}
+		else {
+			this.pauseTime = seconds;
 		}
 	}
 	
 	stop() {
 		if (this.playing)
-			this.node.stop();
+			this.node!.stop();
 		this.playing = false;
 		this.pauseTime = 0;
 	}

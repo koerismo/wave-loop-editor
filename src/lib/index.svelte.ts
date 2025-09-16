@@ -1,11 +1,13 @@
 import { writable, type Writable } from 'svelte/store';
 import { Wave } from 'wave-js';
 import type { ContextMenu } from '$lib/common.js';
+import { viewport } from './viewport.svelte';
 
 class Manager {
-	wave: Writable<Wave | undefined> = writable();
+	// wave: Writable<Wave | undefined> = writable();
 	tempo: Writable<number | undefined> = writable();
 	contextMenu: Writable<ContextMenu> = writable();
+	filename: string | undefined;
 
 	e_input: HTMLInputElement = document.createElement('input');
 
@@ -22,19 +24,32 @@ class Manager {
 		}
 		this.e_input.click();
 	}
-
+	
 	askSave() {
-
+		const file = this.saveWave();
+		if (!file) return;
+		const a = document.createElement('a');
+		a.download = this.filename!;
+		a.href = URL.createObjectURL(file);
+		a.oncancel = () => console.log('cancelled!');
+		a.onabort = () => console.log('aborted!');
+		a.click();
+		a.remove();
 	}
-
+	
 	async loadWave(file: File) {
 		const buffer = await file.arrayBuffer();
 		const wave = Wave.decode(buffer);
-		this.wave.set(wave);
+		this.filename = file.name;
+		viewport!.updateFile(wave);
+		// this.wave.set(wave);
 	}
 
-	async saveWave(): Promise<File> {
-		throw 'not implemented!';
+	saveWave(): File | null {
+		const success = viewport!.writeMarkersToFile();
+		if (!success) return null;
+		const buffer = viewport!.file!.encode();
+		return new File([buffer], this.filename!, { endings: 'native', type: 'audio/wav' })
 	}
 }
 
