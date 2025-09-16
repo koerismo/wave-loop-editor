@@ -150,7 +150,7 @@ class WaveMarker extends Container {
 				fontSize: 16,
 				fontFamily: 'RobotoCondensed'
 			},
-			resolution: 2,
+			resolution: 2 * devicePixelRatio,
 			text: label,
 			x: 6,
 			y: TOP_BAR_HEIGHT * 0.5,
@@ -313,7 +313,7 @@ export class Viewport {
 
 	async init() {
 		const app = this.app;
-		await app.init({ resizeTo: this.element, eventMode: 'none', backgroundColor: 0x111111 });
+		await app.init({ resizeTo: this.element, eventMode: 'none', backgroundColor: 0x111111, resolution: devicePixelRatio, autoDensity: true });
 		this.element.appendChild(this.app.canvas);
 
 		// app.stage.eventMode = 'static';
@@ -471,7 +471,7 @@ export class Viewport {
 
 		for (const cue of cueChunk.cues) {
 			if (cue.id === tempoCueId) continue;
-			const name = cueNames[cue.id] ?? 'U' + cue.id;
+			const name = cueNames[cue.id] ?? 'M' + cue.id;
 			const time = cue.position / fmtChunk.sampleRate;
 			const marker = this.createMarker(time, name);
 
@@ -541,6 +541,7 @@ export class Viewport {
 		}
 
 		for (let i=0; i<markers.length; i++) {
+			if (markers[i].label.length === 0) continue;
 			adtlChunk.chunks.push(new ListChunk_ADTL_LABL(i+cue0, markers[i].label));
 		}
 
