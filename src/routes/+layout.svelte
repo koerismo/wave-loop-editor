@@ -6,6 +6,7 @@
 </script>
 
 <svelte:head>
+	<title>Wave Loop Editor</title>
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
