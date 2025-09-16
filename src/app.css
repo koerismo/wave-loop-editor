@@ -1,0 +1,13 @@
+@import 'tailwindcss';
+
+:root {
+	background-color: var(--color-neutral-800);
+	color: var(--color-neutral-300);
+}
+
+html, body {
+	margin: 0;
+	padding: 0;
+
+	overflow: hidden;
+}
