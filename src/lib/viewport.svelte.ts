@@ -321,7 +321,7 @@ export class Viewport {
 		app.canvas.addEventListener('contextmenu', this.onContextMenu.bind(this));
 
 		// TODO: Move somewhere else
-		window.addEventListener('keypress', event => {
+		document.addEventListener('keydown', event => {
 			if (event.key === ' ') {
 				this.audio.toggle();
 				event.preventDefault();
@@ -344,6 +344,24 @@ export class Viewport {
 				}
 			}),
 		]);
+
+
+		const cursor = new Sprite({
+			x: 10,
+			y: 0,
+			texture: Texture.WHITE,
+			width: 1,
+			height: app.screen.height,
+			tint: 0xffffff,
+			alpha: 0.5,
+			zIndex: 10,
+		});
+
+		app.stage.addChild(cursor);
+
+		app.ticker.add(() => {
+			cursor.x = (this.audio.getCurrentTime() * PX_PER_SEC_1X - this.viewPosition) * this.viewZoom;
+		});
 
 		// @ts-expect-error amogus
 		globalThis.waveViewport = this;
@@ -518,9 +536,12 @@ export class Viewport {
 			this.loopRegion.y = TOP_BAR_HEIGHT * 2 + CLIP_HEIGHT;
 			this.loopRegion.height = TOP_BAR_HEIGHT;
 			this.loopRegion.visible = true;
+			this.audio.setLoopEnabled(true);
+			this.audio.setLoopRegion(this.start_marker.time, this.end_marker.time);
 		}
 		else {
 			this.loopRegion.visible = false;
+			this.audio.setLoopEnabled(false);
 		}
 	}
 

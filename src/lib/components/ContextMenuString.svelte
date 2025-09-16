@@ -4,6 +4,9 @@
 	let self: HTMLInputElement; 
 
 	function onKeyDown(e: KeyboardEvent) {
+		if (e.key === ' ') {
+			e.stopPropagation();
+		}
 		if (e.key === 'Enter' || e.key === 'Return') {
 			e.preventDefault();
 			onSubmit();
