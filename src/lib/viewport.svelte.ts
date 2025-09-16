@@ -14,7 +14,7 @@ import testFragShader from '$lib/shaders/uv.frag?raw';
 import RobotoFont from '$lib/assets/Roboto_SemiCondensed-Medium.ttf?url';
 
 import MarkerTexture from '$lib/assets/tex/Marker.png';
-import NinePatchMaskTexture from '$lib/assets/tex/NinePatchMask.png';
+// import NinePatchMaskTexture from '$lib/assets/tex/NinePatchMask.png';
 
 export const enum DragMode {
 	Invalid = -1,
@@ -338,7 +338,7 @@ export class Viewport {
 		app.stage.addChild(this.loopRegion);
 
 		await Promise.allSettled([
-			Assets.load(NinePatchMaskTexture),
+			// Assets.load(NinePatchMaskTexture),
 			Assets.load(MarkerTexture),
 			Assets.load({
 				src: RobotoFont,
