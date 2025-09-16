@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { manager } from '$lib/index.svelte.js';
-	import { tagToString } from 'wave-js';
+	import { tagToString, Wave } from 'wave-js';
+	let wave: Wave | undefined;
 </script>
 
 <div>
-	{#if manager.wave}
+	{#if wave}
 	<ul>
-		{#each manager.wave.chunks as chunk}
+		{#each wave.chunks as chunk}
 		<li>{tagToString(chunk.tag)}</li>
 		{/each}
 	</ul>

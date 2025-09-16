@@ -2,7 +2,6 @@
 	import Button from '$lib/components/Button.svelte';
 	import Viewport from '$lib/components/Viewport.svelte';
 	import { manager } from '$lib/index.svelte.js';
-	import FileInfo from '$lib/components/FileInfo.svelte';
 	import { viewport } from '$lib/viewport.svelte';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 
@@ -50,13 +49,8 @@
 				" type="number" />
 		</div>
 	</div>
-
-	<div id="sidebar">
-
-	</div>
 	<div id="primary">
 		<Viewport></Viewport>
-		<FileInfo></FileInfo>
 	</div>
 	<ContextMenu></ContextMenu>
 </main>
