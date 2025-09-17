@@ -70,6 +70,10 @@ const CLIP_HEIGHT = 100.0;
 /** Used to identify tempo cues. */
 const RE_TEMPO = /^Tempo\: (\d{1,3}(?:\.\d{1,3})?)$/;
 
+/** Zoom constants. */
+const ZOOM_MIN = 0.25;
+const ZOOM_MAX = 6.0;
+
 class WaveClip extends Mesh<PlaneGeometry, Shader> {
 	public readonly length: number;
 
@@ -802,7 +806,7 @@ export class Viewport {
 		// Zoom
 		if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
 			const oldZoom = this.viewZoom;
-			this.viewZoom = clamp(this.viewZoom - event.deltaY * 0.001, 0.5, 2.0);
+			this.viewZoom = clamp(this.viewZoom - event.deltaY * 0.001, ZOOM_MIN, ZOOM_MAX);
 			this.viewPosition = (this.viewPosition - zoomPosition) * (oldZoom / this.viewZoom) + zoomPosition;
 		}
 
