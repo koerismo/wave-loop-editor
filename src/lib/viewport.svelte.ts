@@ -75,7 +75,7 @@ const ZOOM_MIN = 0.25;
 const ZOOM_MAX = 6.0;
 
 class WaveClip extends Mesh<PlaneGeometry, Shader> {
-	public readonly length: number;
+	public readonly duration: number;
 
 	constructor(public file: Wave) {
 		const seconds = file.getLengthSeconds();
@@ -86,7 +86,7 @@ class WaveClip extends Mesh<PlaneGeometry, Shader> {
 			y: TOP_BAR_HEIGHT,
 		});
 
-		this.length = seconds;
+		this.duration = seconds;
 		this._shader!.resources.uWaveIntensity = this.createWaveTexture(Math.min(seconds * 25.0, 1024), true);
 	}
 
@@ -606,7 +606,7 @@ export class Viewport {
 	}
 
 	snapToGrid(time: number, threshold=0.2) {
-		if (!this.tempo_enable) return time;
+		if (!this.tempo_enable) return clamp(time, 0, this.clip?.duration ?? Infinity);
 		const increment = this.getGridIncrement();
 		return this.snapToIncrement(time, increment, threshold / this.viewZoom);
 	}
@@ -661,7 +661,7 @@ export class Viewport {
 	}
 		
 	updateViewportItems() {
-		this.viewPosition = clamp(this.viewPosition, -2 * PX_PER_SEC_1X, ((this.clip?.length ?? 30) + 2) * PX_PER_SEC_1X);
+		this.viewPosition = clamp(this.viewPosition, -2 * PX_PER_SEC_1X, ((this.clip?.duration ?? 30) + 2) * PX_PER_SEC_1X);
 		this.updateGrid();
 		if (this.clip)
 			this.clip.setZoomAndPosition(this.viewZoom, this.viewPosition);
@@ -806,7 +806,7 @@ export class Viewport {
 		// Zoom
 		if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
 			const oldZoom = this.viewZoom;
-			this.viewZoom = clamp(this.viewZoom * (1 + event.deltaY * 0.0014), ZOOM_MIN, ZOOM_MAX);
+			this.viewZoom = clamp(10 ** (Math.log10(this.viewZoom) + event.deltaY * 0.0004), ZOOM_MIN, ZOOM_MAX);
 			this.viewPosition = (this.viewPosition - zoomPosition) * (oldZoom / this.viewZoom) + zoomPosition;
 		}
 
