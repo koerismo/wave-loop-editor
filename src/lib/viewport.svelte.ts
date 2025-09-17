@@ -806,7 +806,7 @@ export class Viewport {
 		// Zoom
 		if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
 			const oldZoom = this.viewZoom;
-			this.viewZoom = clamp(this.viewZoom - event.deltaY * 0.001, ZOOM_MIN, ZOOM_MAX);
+			this.viewZoom = clamp(this.viewZoom * (1 + event.deltaY * 0.0014), ZOOM_MIN, ZOOM_MAX);
 			this.viewPosition = (this.viewPosition - zoomPosition) * (oldZoom / this.viewZoom) + zoomPosition;
 		}
 
